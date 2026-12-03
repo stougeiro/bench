@@ -2,6 +2,8 @@
 
 namespace STDW\Bench;
 
+use InvalidArgumentException;
+
 
 final class Harness
 {
@@ -14,15 +16,7 @@ final class Harness
 
 
     /**
-     * @param array<string, array{
-     *   iterations?: int,
-     *   samples?: int,
-     *   warmup?: int,
-     *   optional?: bool,
-     *   setup?: callable(): mixed,
-     *   run: callable(mixed, int): mixed,
-     *   teardown?: callable(mixed): void
-     * }> $scenarios
+     * @param array<string, mixed> $scenarios
      * @param array{filter?: string|null, iterations?: int|null, samples?: int|null, warmup?: int|null, include_optional?: bool} $options
      * @return array<string, mixed>
      */
@@ -31,17 +25,21 @@ final class Harness
         $results = [];
 
         foreach ($scenarios as $name => $scenario) {
+            if ( ! $scenario instanceof Scenario) {
+                throw new InvalidArgumentException("Scenario '{$name}' must be an instance of " . Scenario::class . '.');
+            }
+
             if ( ! $this->matchesFilter($name, $options['filter'] ?? null)) {
                 continue;
             }
 
-            if (($scenario['optional'] ?? false) && ! ($options['include_optional'] ?? false)) {
+            if ($scenario->optional && ! ($options['include_optional'] ?? false)) {
                 continue;
             }
 
-            $iterations = $this->positiveInt($options['iterations'] ?? $scenario['iterations'] ?? 1000);
-            $sampleCount = $this->positiveInt($options['samples'] ?? $scenario['samples'] ?? 5);
-            $warmup = max(0, (int) ($options['warmup'] ?? $scenario['warmup'] ?? 10));
+            $iterations = $this->positiveInt($options['iterations'] ?? $scenario->iterations);
+            $sampleCount = $this->positiveInt($options['samples'] ?? $scenario->samples);
+            $warmup = max(0, (int) ($options['warmup'] ?? $scenario->warmup));
             $samples = [];
             $peakMemory = 0;
             $memoryDelta = 0;
@@ -52,17 +50,17 @@ final class Harness
                 }
 
                 $memoryBefore = memory_get_usage();
-                $state = isset($scenario['setup']) ? ($scenario['setup'])() : null;
+                $state = $scenario->setup !== null ? ($scenario->setup)() : null;
 
                 try {
                     for ($i = 0; $i < $warmup; $i++) {
-                        ($scenario['run'])($state, $i);
+                        ($scenario->run)($state, $i);
                     }
 
                     $start = hrtime(true);
 
                     for ($i = 0; $i < $iterations; $i++) {
-                        ($scenario['run'])($state, $i);
+                        ($scenario->run)($state, $i);
                     }
 
                     $elapsed = (hrtime(true) - $start) / 1e6;
@@ -70,8 +68,8 @@ final class Harness
                     $peakMemory = max($peakMemory, memory_get_peak_usage(true));
                     $memoryDelta = max($memoryDelta, memory_get_usage() - $memoryBefore);
                 } finally {
-                    if (isset($scenario['teardown'])) {
-                        ($scenario['teardown'])($state);
+                    if ($scenario->teardown !== null) {
+                        ($scenario->teardown)($state);
                     }
                 }
             }

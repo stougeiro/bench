@@ -42,7 +42,15 @@ final class Cli
             return 1;
         }
 
-        /** @var array<string, array{iterations?: int, samples?: int, warmup?: int, optional?: bool, setup?: callable(): mixed, run: callable(mixed, int): mixed, teardown?: callable(mixed): void}> $scenarios */
+        foreach ($scenarios as $name => $scenario) {
+            if ( ! is_string($name) || ! $scenario instanceof Scenario) {
+                fwrite(STDERR, "Scenario file must return an array of named Scenario objects: {$scenariosFile}\n");
+
+                return 1;
+            }
+        }
+
+        /** @var array<string, Scenario> $scenarios */
 
         $package = $options['package'] ?? $this->detectPackage();
         $harness = new Harness($package);
