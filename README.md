@@ -12,51 +12,43 @@ It measures scenarios, reports comparable metrics, and helps identify bottleneck
 and evaluate security/performance tradeoffs.
 
 Simple Bench is intentionally **not** a CI gate. It has no thresholds and never
-fails because a number changed. Use it for observation and comparison, not as a
-blocking regression test.
+fails because a number changed.
+
+📘 **Detailed guide:** [USAGE.md](USAGE.md)
 
 ## ✨ Features
 
-- **Simple scenario contract**  
-  Define setup, run, and teardown callbacks in a PHP file.
-
-- **Comparable metrics**  
-  Average, median, p95, min/max, ops/sec, peak memory, and memory delta.
-
-- **Human and JSON output**  
-  Readable tables for exploration; stable JSON for saving and comparing baselines.
-
-- **Baseline comparison**  
-  Compare a current run against a previous JSON file on the same machine/PHP.
-
-- **Optional scenarios**  
-  Skip expensive or side-effect-heavy scenarios unless explicitly requested.
-
-- **No dependencies at runtime**  
-  Uses only PHP's `hrtime()` and memory functions.
+- **Simple `Scenario` object** — setup, run, teardown, iterations, samples, and
+  optional scenarios in one readable value.
+- **Comparable metrics** — average, median, p95, min/max, ops/sec, peak memory,
+  and memory delta.
+- **Human and JSON output** — tables for exploration, JSON for baselines.
+- **Baseline comparison** — compare runs on the same machine and PHP version.
+- **Optional scenarios** — skip expensive or side-effect-heavy scenarios.
+- **No runtime dependencies** — uses only PHP's timing and memory functions.
 
 ## 📦 Installation
-
-Install as a development dependency:
 
 ```bash
 composer require --dev stougeiro/bench
 ```
 
-## 🚀 Usage
+## 🚀 Quick start
 
-Create `bench/scenarios.php` in your package:
+Create `bench/scenarios.php`:
 
 ```php
 <?php declare(strict_types=1);
 
+use STDW\Bench\Scenario;
+
 return [
-    'example.operation' => [
-        'iterations' => 10000,
-        'samples' => 5,
-        'warmup' => 100,
-        'run' => static fn (mixed $state, int $i): mixed => some_operation(),
-    ],
+    'example.operation' => Scenario::make(
+        iterations: 10_000,
+        samples: 5,
+        warmup: 100,
+        run: static fn (mixed $state, int $i): mixed => some_operation(),
+    ),
 ];
 ```
 
@@ -68,7 +60,7 @@ Add a Composer script:
 }
 ```
 
-Run it:
+Run:
 
 ```bash
 composer bench
@@ -76,61 +68,33 @@ composer bench -- --filter=example
 composer bench -- --json
 composer bench -- --save=bench-baseline.json
 composer bench -- --baseline=bench-baseline.json
-composer bench -- --include-optional
 ```
 
-## Scenario contract
+## Scenario shape
 
 ```php
-[
-    'name' => [
-        'iterations' => 1000,   // optional, default 1000
-        'samples' => 5,         // optional, default 5
-        'warmup' => 10,         // optional, default 10
-        'optional' => false,    // optional, skipped unless requested
-        'setup' => fn (): mixed => prepare(),
-        'run' => fn (mixed $state, int $i): mixed => operation($state),
-        'teardown' => fn (mixed $state): void => cleanup($state),
-    ],
-];
+'name' => Scenario::make(
+    run: static fn (mixed $state, int $i): mixed => operation($state),
+    setup: static fn (): mixed => prepare(),
+    teardown: static fn (mixed $state): void => cleanup($state),
+    iterations: 1000,
+    samples: 5,
+    warmup: 10,
+    optional: false,
+),
 ```
 
 `setup` and `teardown` run outside the measured window. Use them for temporary
 directories, handlers, fixtures, and cleanup.
 
-## CLI options
-
-| Option | Description |
-|---|---|
-| `--scenarios=file.php` | Scenario file path; defaults to `bench/scenarios.php` |
-| `--package=name` | Package name shown in the report |
-| `--filter=text` | Run only scenarios whose names contain the text |
-| `--iterations=N` | Override iterations |
-| `--samples=N` | Override sample count |
-| `--warmup=N` | Override warmup |
-| `--save=file.json` | Save the current report |
-| `--baseline=file.json` | Compare against a previous report |
-| `--include-optional` | Include optional scenarios |
-| `--json` | Print JSON instead of a table |
-| `--help` | Show help |
-
-## Measurement rules
-
-- Run with PCOV and Xdebug disabled.
-- Compare only on the same machine and PHP version.
-- Treat sub-microsecond results as directional; increase samples/iterations.
-- Keep baselines local; do not commit machine-specific results.
-- Read results through **security → performance**: measure the cost of
-  protections, never remove them just to improve a number.
+See [USAGE.md](USAGE.md) for lifecycle details, fixtures, repeated scenarios,
+baseline comparison, and the agent workflow.
 
 ## 🧠 Why?
 
 Performance work needs a starting point, not a premature gate. Simple Bench
 provides a small, predictable way to measure scenarios and compare runs without
 adding a benchmark framework or forcing thresholds into CI.
-
-If a number looks suspicious, improve the scenario and repeat the measurement
-before changing production code.
 
 ## 🤝 Contributions
 
