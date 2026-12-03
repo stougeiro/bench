@@ -108,6 +108,15 @@ it('reports missing and invalid scenario files', function () {
         ->and($invalidCode)->toBe(1);
 });
 
+it('rejects scenario files without Scenario objects', function () {
+    $file = $this->tempDir . '/invalid-scenario.php';
+    file_put_contents($file, '<?php return ["invalid" => []];');
+
+    [$code] = runCli(['bench', "--scenarios={$file}"]);
+
+    expect($code)->toBe(1);
+});
+
 it('reports unreadable or invalid baselines', function () {
     $scenarios = __DIR__ . '/../Fixtures/scenarios.php';
     $missing = $this->tempDir . '/missing.json';
@@ -165,7 +174,7 @@ it('filters scenarios from the command line', function () {
 
 it('fails when the report cannot be encoded as JSON', function () {
     $scenarios = $this->tempDir . '/invalid-utf8.php';
-    file_put_contents($scenarios, "<?php return [\"\xFF\" => ['run' => static fn (mixed \$state, int \$i): mixed => null]];");
+    file_put_contents($scenarios, "<?php\nuse STDW\\Bench\\Scenario;\nreturn [\"\xFF\" => Scenario::make(run: static fn (mixed \$state, int \$i): mixed => null)];\n");
 
     [$code] = runCli(['bench', "--scenarios={$scenarios}", '--json']);
 
