@@ -70,7 +70,7 @@ composer bench -- --save=bench-baseline.json
 composer bench -- --baseline=bench-baseline.json
 ```
 
-## Scenario shape
+## 🧩 Scenario shape
 
 ```php
 'name' => Scenario::make(

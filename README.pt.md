@@ -70,7 +70,7 @@ composer bench -- --save=bench-baseline.json
 composer bench -- --baseline=bench-baseline.json
 ```
 
-## Formato do cenário
+## 🧩 Formato do cenário
 
 ```php
 'name' => Scenario::make(
